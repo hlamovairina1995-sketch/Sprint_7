@@ -1,37 +1,50 @@
-import random
-import string
-from datetime import date, timedelta
-from uuid import uuid4
-
 import pytest
 
-
-def generate_random_string(length):
-    return "".join(random.choice(string.ascii_lowercase) for _ in range(length))
+import scooter_api
 
 
 @pytest.fixture
-def courier_credentials():
-    return {
-        "login": generate_random_string(10),
-        "password": generate_random_string(10),
-    }
+def create_courier(request):
+    registered_couriers = set()
+
+    def create(data):
+        login = data.get("login")
+        password = data.get("password")
+        if not login or not password:
+            return scooter_api.create_courier(data)
+
+        credentials = {"login": login, "password": password}
+        key = (login, password)
+        response = None
+
+        def remove_courier():
+            scooter_api.cleanup_courier(credentials, response)
+
+        has_cleanup = key in registered_couriers
+        if not has_cleanup:
+            request.addfinalizer(remove_courier)
+
+        response = scooter_api.create_courier(data)
+        if response.status_code == 201:
+            if has_cleanup:
+                request.addfinalizer(remove_courier)
+            registered_couriers.add(key)
+        return response
+
+    return create
 
 
 @pytest.fixture
-def courier_payload(courier_credentials):
-    return {**courier_credentials, "firstName": generate_random_string(10)}
+def create_order(request):
+    def create(data):
+        order_data = data.copy()
+        response = None
 
+        def remove_order():
+            scooter_api.cleanup_order(order_data, response)
 
-@pytest.fixture
-def order_payload():
-    return {
-        "firstName": "Тест",
-        "lastName": "Самокат",
-        "address": "Москва, Тверская, 1",
-        "metroStation": "4",
-        "phone": "+7 000 000 00 00",
-        "rentTime": 1,
-        "deliveryDate": (date.today() + timedelta(days=1)).isoformat(),
-        "comment": f"scooter-qa-{uuid4().hex}",
-    }
+        request.addfinalizer(remove_order)
+        response = scooter_api.create_order(order_data)
+        return response
+
+    return create

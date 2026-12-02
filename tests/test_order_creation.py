@@ -1,7 +1,7 @@
 import allure
 import pytest
 
-from scooter_api import cleanup_order, create_order
+from helpers import order_payload
 
 
 @allure.feature("Заказы")
@@ -9,26 +9,21 @@ from scooter_api import cleanup_order, create_order
 class TestOrderCreation:
     @allure.title("Создание заказа ({param_id}) возвращает 201 и track")
     @pytest.mark.parametrize(
-        "colors",
+        "color_data",
         [
-            pytest.param(["BLACK"], id="BLACK"),
-            pytest.param(["GREY"], id="GREY"),
-            pytest.param(["BLACK", "GREY"], id="BLACK и GREY"),
-            pytest.param(None, id="без цвета"),
+            pytest.param({"color": ["BLACK"]}, id="BLACK"),
+            pytest.param({"color": ["GREY"]}, id="GREY"),
+            pytest.param({"color": ["BLACK", "GREY"]}, id="BLACK и GREY"),
+            pytest.param({}, id="без цвета"),
         ],
     )
-    def test_create_order_returns_track(self, order_payload, colors):
-        if colors is not None:
-            order_payload["color"] = colors
+    def test_create_order_returns_track(self, create_order, color_data):
+        data = order_payload()
+        data.update(color_data)
 
-        status_code = None
-        track = None
-        try:
-            response = create_order(order_payload)
-            status_code = response.status_code
+        response = create_order(data)
 
-            assert status_code == 201
-            track = response.json()["track"]
-            assert type(track) is int and track > 0
-        finally:
-            cleanup_order(order_payload, status_code, track)
+        assert response.status_code == 201
+        track = response.json()["track"]
+        assert type(track) is int
+        assert track > 0

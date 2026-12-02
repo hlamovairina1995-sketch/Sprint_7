@@ -63,13 +63,21 @@ def cancel_order(track):
     )
 
 
-def cleanup_order(data, status_code, track):
-    if status_code is not None and status_code != 201 and status_code < 500:
-        return
+def cleanup_order(data, creation_response):
+    track = None
+    if creation_response is not None:
+        status_code = creation_response.status_code
+        if status_code == 201:
+            body = creation_response.json()
+            track = body.get("track")
+        elif status_code < 500:
+            return
 
-    if track <= 0:
+    if type(track) is not int or track <= 0:
         track = find_order_track(data)
-    assert track > 0, f"Не удалось найти заказ для отмены: {data['comment']}"
+    assert type(track) is int and track > 0, (
+        f"Не удалось найти заказ для отмены: {data['comment']}"
+    )
 
     response = cancel_order(track)
     assert response.status_code == 200, f"Отмена заказа вернула {response.status_code}"
